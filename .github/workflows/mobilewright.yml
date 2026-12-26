@@ -1,0 +1,284 @@
+name: Nook MobileWright CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Nightly full regression + security run at 02:00 UTC (07:30 IST)
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      runner_mode:
+        description: 'Execution backend'
+        required: true
+        default: 'emulator'
+        type: choice
+        options:
+          - emulator
+          - cloud
+          - lint-only
+      suite_tag:
+        description: 'Suite filter (all, @smoke, @regression, @security)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - '@smoke'
+          - '@regression'
+          - '@security'
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+concurrency:
+  group: mobilewright-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 1. Fast PR/Push static quality gate: ESLint, Prettier, TypeScript & Test Discovery
+  lint-and-typecheck:
+    name: Lint, Format & Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npx mobilewright test --list
+
+  # 2. Verify Docker test runner image builds cleanly
+  docker-build:
+    name: Docker Image Verification
+    needs: lint-and-typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: nook-mobilewright:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # 3. Parallel Sharded KVM Android Emulator E2E Run (3 shards in parallel for $0)
+  # PRs run @smoke fast; push to main & nightly cron run full @regression + @security.
+  android-emulator-e2e:
+    name: Android Emulator Shard ${{ matrix.shard }}/3
+    needs: lint-and-typecheck
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.runner_mode == 'emulator') ||
+      (github.event_name != 'workflow_dispatch' &&
+       (github.event_name != 'pull_request' ||
+        (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      SHARD_MODE: 'true'
+      NOOK_TEST_PIN: ${{ secrets.NOOK_TEST_PIN || '123456' }}
+      NOOK_APK_PATH: ${{ github.workspace }}/apks/app-release.apk
+      NOOK_DEVICE_TYPE: emulator
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Resolve Nook release APK
+        id: resolve_apk
+        env:
+          NOOK_APK_URL: ${{ secrets.NOOK_APK_URL }}
+        run: |
+          mkdir -p apks
+          if [ -f "apks/app-release.apk" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$NOOK_APK_URL" ]; then
+            curl -fSL "$NOOK_APK_URL" -o apks/app-release.apk
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No apks/app-release.apk or NOOK_APK_URL secret found — skipping emulator shard."
+          fi
+
+      - name: Enable KVM group permissions
+        if: steps.resolve_apk.outputs.found == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot Android Emulator & Run Shard ${{ matrix.shard }}/3
+        if: steps.resolve_apk.outputs.found == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb wait-for-device
+            adb install -r apks/app-release.apk
+            adb shell pm grant com.personalhub.app android.permission.CAMERA || true
+            adb shell pm grant com.personalhub.app android.permission.POST_NOTIFICATIONS || true
+            adb push tests/fixtures/sample-logo.png /sdcard/Download/sample-logo.png
+            adb push tests/fixtures/sample-doc.pdf /sdcard/Download/sample-doc.pdf
+
+            GREP_ARGS=""
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              GREP_ARGS="--grep @smoke"
+            elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.suite_tag }}" != "all" ]; then
+              GREP_ARGS="--grep ${{ inputs.suite_tag }}"
+            fi
+
+            npx mobilewright test --shard=${{ matrix.shard }}/3 $GREP_ARGS
+
+      - name: Upload Shard Blob & JUnit Artifacts
+        if: always() && steps.resolve_apk.outputs.found == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-artifacts-${{ matrix.shard }}
+          path: |
+            blob-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # 4. Merge all shard reports into 1 unified HTML report & publish JUnit PR summary
+  merge-emulator-reports:
+    name: Merge Shard Reports & PR Summary
+    needs: android-emulator-e2e
+    if: always() && needs.android-emulator-e2e.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Download all shard artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-artifacts-*
+          path: all-shards
+          merge-multiple: false
+
+      - name: Merge MobileWright Blob Reports into HTML
+        run: |
+          mkdir -p all-blob-reports
+          find all-shards -type f -name '*.zip' -exec cp {} all-blob-reports/ \; || true
+          if [ "$(ls -A all-blob-reports 2>/dev/null)" ]; then
+            npx mobilewright merge-reports --reporter=html ./all-blob-reports
+          fi
+
+      - name: Publish JUnit Test Report to GitHub Checks / PR
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Nook MobileWright E2E Results
+          path: all-shards/**/junit.xml
+          reporter: java-junit
+          fail-on-error: false
+          fail-on-empty: false
+
+      - name: Upload Merged HTML Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobilewright-merged-html-report
+          path: |
+            mobilewright-report/
+            playwright-report/
+          retention-days: 30
+          if-no-files-found: ignore
+
+  # 5. Mobile Next Cloud Real Android Devices E2E Run
+  mobilenext-cloud-e2e:
+    name: Mobile Next Cloud E2E (Real Devices)
+    needs: lint-and-typecheck
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.runner_mode == 'cloud') ||
+      (github.event_name == 'schedule') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MOBILENEXT_API_KEY: ${{ secrets.MOBILENEXT_API_KEY }}
+      NOOK_TEST_PIN: ${{ secrets.NOOK_TEST_PIN || '123456' }}
+      NOOK_APK_PATH: ${{ github.workspace }}/apks/app-release.apk
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Mobile Next Cloud prerequisites
+        id: cloud_ready
+        env:
+          NOOK_APK_URL: ${{ secrets.NOOK_APK_URL }}
+        run: |
+          if [ -z "${MOBILENEXT_API_KEY:-}" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::MOBILENEXT_API_KEY secret not set — skipping Mobile Next Cloud job."
+            exit 0
+          fi
+          mkdir -p apks
+          if [ ! -f "apks/app-release.apk" ] && [ -n "$NOOK_APK_URL" ]; then
+            curl -fSL "$NOOK_APK_URL" -o apks/app-release.apk
+          fi
+          if [ -f "apks/app-release.apk" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::APK missing (set NOOK_APK_URL or commit apks/app-release.apk) — skipping Mobile Next Cloud job."
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.cloud_ready.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+        if: steps.cloud_ready.outputs.ready == 'true'
+
+      - name: Run MobileWright on Mobile Next Cloud
+        if: steps.cloud_ready.outputs.ready == 'true'
+        run: |
+          GREP_ARGS=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.suite_tag }}" != "all" ]; then
+            GREP_ARGS="--grep ${{ inputs.suite_tag }}"
+          fi
+          npx mobilewright test $GREP_ARGS
+
+      - name: Upload Cloud Test Report
+        if: always() && steps.cloud_ready.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobilewright-cloud-report
+          path: |
+            mobilewright-report/
+            test-results/
+          retention-days: 30
+          if-no-files-found: ignore

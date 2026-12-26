@@ -1,0 +1,10 @@
+node_modules/
+test-results/
+mobilewright-report/
+playwright-report/
+blob-report/
+all-shards/
+all-blob-reports/
+.env
+.DS_Store
+*.log

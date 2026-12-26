@@ -1,0 +1,48 @@
+services:
+  # Run MobileWright tests inside Docker against your Mac/Linux host's ADB server
+  # (supports both local Android emulators and USB-connected phones).
+  # On macOS, start host ADB with: adb -a -P 5037 nodaemon server
+  nook-tests:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - ADB_SERVER_SOCKET=${ADB_SERVER_SOCKET:-tcp:host.docker.internal:5037}
+      - ADB_CONNECT=${ADB_CONNECT:-}
+      - ANDROID_SERIAL=${ANDROID_SERIAL:-}
+      - NOOK_DEVICE_TYPE=${NOOK_DEVICE_TYPE:-any}
+      - NOOK_TEST_PIN=${NOOK_TEST_PIN:-123456}
+      - NOOK_INSTALL_APK=${NOOK_INSTALL_APK:-false}
+      - NOOK_APK_PATH=/app/apks/app-release.apk
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    volumes:
+      - ./test-results:/app/test-results
+      - ./mobilewright-report:/app/mobilewright-report
+      - ${LOCAL_NOOK_APK_DIR:-../nook/android/app/build/outputs/apk/release}:/app/apks:ro
+    command: ['npm', 'test']
+
+  # Run MobileWright tests inside Docker directly against Mobile Next Cloud real devices
+  nook-tests-cloud:
+    profiles: ['cloud']
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - MOBILENEXT_API_KEY=${MOBILENEXT_API_KEY:?Set MOBILENEXT_API_KEY in .env or shell}
+      - NOOK_TEST_PIN=${NOOK_TEST_PIN:-123456}
+      - NOOK_APK_PATH=/app/apks/app-release.apk
+    volumes:
+      - ./test-results:/app/test-results
+      - ./mobilewright-report:/app/mobilewright-report
+      - ${LOCAL_NOOK_APK_DIR:-../nook/android/app/build/outputs/apk/release}:/app/apks:ro
+    command: ['npm', 'test']
+
+  # Fast static TypeScript + test discovery validation inside Docker
+  nook-typecheck:
+    profiles: ['lint']
+    build:
+      context: .
+      dockerfile: Dockerfile
+    entrypoint: ['sh', '-c']
+    command: ['npm run typecheck && npx mobilewright test --list']
