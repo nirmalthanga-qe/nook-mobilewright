@@ -45,7 +45,11 @@ export class WhoAmIPage extends BasePage {
   }
 
   async addCategory(name: string): Promise<void> {
-    await this.screen.getByText('Category', { exact: true }).first().tap();
+    await this.hideKeyboardIfVisible();
+    const addCatBtn = this.screen.getByText('Category', { exact: true }).first();
+    const allChip = this.screen.getByText(/^All \(/).first();
+    await this.scrollChipStripTo(allChip, addCatBtn, 6);
+    await addCatBtn.tap();
     await this.screen.getByPlaceholder('Category name (e.g. Education, Goals...)').fill(name);
     await this.hideKeyboardIfVisible();
     await this.screen

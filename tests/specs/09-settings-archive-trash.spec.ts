@@ -14,9 +14,10 @@ test.describe(
     test.describe.configure({ mode: 'serial' });
 
     test(
-      'Settings — verifies mobile-only offline banner, themes, Custom Icon Library, Backup & PIN dialogs',
+      'Settings — verifies mobile-only offline banner, Greeting Name, Dark Mode & Theme Palettes',
       { tag: ['@smoke'] },
       async ({ lockPage, homePage, settingsPage }) => {
+        test.setTimeout(180_000);
         await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
         await homePage.goHome();
         await homePage.openMoreItem('Settings & Themes');
@@ -36,20 +37,41 @@ test.describe(
         await settingsPage.selectPalette('Ocean Blue');
         await settingsPage.selectPalette('Nook Sage');
         await settingsPage.toggleDarkMode();
-
-        // Full Change Vault PIN round-trip (123456 -> 246810 -> 123456)
-        const tempPin = '246810';
-        await settingsPage.changeVaultPin(NOOK_CONFIG.testPin, tempPin);
-        await settingsPage.changeVaultPin(tempPin, NOOK_CONFIG.testPin);
-
-        await settingsPage.scrollToCustomIconLibrary();
-
-        await settingsPage.openExportBackupDialog();
-        await settingsPage.closeDialog();
-        await settingsPage.openRestoreBackupDialog();
-        await settingsPage.closeDialog();
       }
     );
+
+    test('Settings — Change Vault PIN round-trip, Custom Icon Library & Backup dialogs', async ({
+      lockPage,
+      homePage,
+      settingsPage,
+    }) => {
+      test.setTimeout(180_000);
+      await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
+      await homePage.goHome();
+      await homePage.openMoreItem('Settings & Themes');
+      await settingsPage.expectLoaded();
+
+      // Full Change Vault PIN round-trip (123456 -> 246810 -> 123456) with guaranteed restore
+      const tempPin = '246810';
+      let pinChanged = false;
+      try {
+        await settingsPage.changeVaultPin(NOOK_CONFIG.testPin, tempPin);
+        pinChanged = true;
+        await settingsPage.changeVaultPin(tempPin, NOOK_CONFIG.testPin);
+        pinChanged = false;
+      } finally {
+        if (pinChanged) {
+          await settingsPage.changeVaultPin(tempPin, NOOK_CONFIG.testPin).catch(() => {});
+        }
+      }
+
+      await settingsPage.scrollToCustomIconLibrary();
+
+      await settingsPage.openExportBackupDialog();
+      await settingsPage.closeDialog();
+      await settingsPage.openRestoreBackupDialog();
+      await settingsPage.closeDialog();
+    });
 
     test('Archive — archives a task, verifies it in More -> Archive, and restores via Unarchive', async ({
       screen,

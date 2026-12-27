@@ -46,15 +46,27 @@ export class CalendarPage extends BasePage {
   }
 
   async navigateNextMonth(): Promise<void> {
-    const todayBox = await this.todayPill.boundingBox();
+    const monthHeader = this.screen
+      .getByText(
+        /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/
+      )
+      .first();
+    const monthBox = await monthHeader.boundingBox();
     const { width } = await this.device.screenSize();
-    // Right chevron sits on the month header row directly below Today header
-    await this.screen.tap(Math.round(width - 42), Math.round(todayBox.y + 62));
+    await this.screen.tap(
+      Math.round(width - (await this.dp(42))),
+      Math.round(monthBox.y + monthBox.height / 2)
+    );
   }
 
   async navigatePrevMonth(): Promise<void> {
-    const todayBox = await this.todayPill.boundingBox();
-    await this.screen.tap(42, Math.round(todayBox.y + 62));
+    const monthHeader = this.screen
+      .getByText(
+        /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/
+      )
+      .first();
+    const monthBox = await monthHeader.boundingBox();
+    await this.screen.tap(await this.dp(42), Math.round(monthBox.y + monthBox.height / 2));
   }
 
   async tapQuickAddTask(): Promise<void> {

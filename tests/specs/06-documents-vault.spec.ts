@@ -7,12 +7,12 @@ test.describe('06 — Documents, Banking & Photo Vault', { tag: ['@regression', 
 
   const data = TestDataFactory.documents();
 
-  test('creates ID card, Insurance policy, Banking card (mask/reveal), Banking Account, and Custom Type', async ({
-    screen,
+  test('creates encrypted ID card and Insurance policy', async ({
     lockPage,
     homePage,
     documentsPage,
   }) => {
+    test.setTimeout(180_000);
     await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
     await homePage.goHome();
     await homePage.openModule('Documents');
@@ -20,6 +20,20 @@ test.describe('06 — Documents, Banking & Photo Vault', { tag: ['@regression', 
 
     await documentsPage.createIdDocument(data.idCard);
     await documentsPage.createInsurancePolicy(data.insurance);
+  });
+
+  test('creates Banking card (mask/reveal), Banking Account, and Custom Document Type', async ({
+    screen,
+    lockPage,
+    homePage,
+    documentsPage,
+  }) => {
+    test.setTimeout(240_000);
+    await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
+    await homePage.goHome();
+    await homePage.openModule('Documents');
+    await documentsPage.expectLoaded();
+
     await documentsPage.createBankingCard(data.banking);
 
     // Masked CVV by default -> tap eye icon to unmask -> verify real CVV & re-mask

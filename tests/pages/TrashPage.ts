@@ -39,7 +39,10 @@ export class TrashPage extends BasePage {
       .first()
       .boundingBox();
     const { width } = await this.device.screenSize();
-    await this.screen.tap(Math.round(width - 42), Math.round(restoreBox.y + restoreBox.height / 2));
+    await this.screen.tap(
+      Math.round(width - (await this.dp(42))),
+      Math.round(restoreBox.y + restoreBox.height / 2)
+    );
     await expect(this.screen.getByText('Delete Permanently', { exact: true })).toBeVisible({
       timeout: 5_000,
     });

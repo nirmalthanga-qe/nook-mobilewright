@@ -70,12 +70,32 @@ export class JournalPage extends BasePage {
     if (opts.link) {
       await this.scrollToText('Link', { maxSwipes: 4 });
       await this.screen.getByText('Link', { exact: true }).tap();
-      await this.screen
-        .getByPlaceholder('Link title (e.g. Inspiration Article)')
-        .fill(opts.link.title);
-      await this.screen.getByPlaceholder('https://example.com').fill(opts.link.url);
+      await this.screen.swipe('up');
+
+      // Fill URL box ONCE while Gboard is closed (URL box sits behind Gboard toolbar once open)
+      const linkUrlInput = this.screen.getByPlaceholder('https://example.com');
+      await linkUrlInput.fill(opts.link.url);
       await this.hideKeyboardIfVisible();
-      await this.screen.getByText('Attach Hyperlink', { exact: true }).tap();
+
+      // Title box sits above Gboard toolbar, so tap -> settle -> fill cleanly shifts focus
+      const linkTitleInput = this.screen.getByPlaceholder('Link title (e.g. Inspiration Article)');
+      await linkTitleInput.tap();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await linkTitleInput.fill(opts.link.title);
+      await this.hideKeyboardIfVisible();
+
+      const attachBtn = this.screen.getByText('Attach Hyperlink', { exact: true });
+      await attachBtn.scrollIntoViewIfNeeded({ maxSwipes: 3, direction: 'up' });
+      await attachBtn.tap();
+      if (await attachBtn.isVisible({ timeout: 1_000 })) {
+        await attachBtn.tap();
+      }
+      const attachedLink = await this.scrollToText(opts.link.title, {
+        exact: false,
+        maxSwipes: 3,
+        direction: 'up',
+      });
+      await expect(attachedLink).toBeVisible({ timeout: 5_000 });
     }
 
     await this.saveButton.tap();
@@ -114,10 +134,14 @@ export class JournalPage extends BasePage {
 
   async createCustomMood(name: string): Promise<void> {
     const addMoodBtn = this.screen.getByText('Mood', { exact: true }).first();
+    const allMoodsChip = this.screen.getByText('All Moods', { exact: true }).first();
+    await this.scrollChipStripTo(allMoodsChip, addMoodBtn, 6);
     await addMoodBtn.tap();
     await this.screen.getByPlaceholder('Mood name (e.g. Happy, Peaceful, Devotional)').fill(name);
     await this.hideKeyboardIfVisible();
-    await this.screen.getByText('Save Mood', { exact: true }).tap();
+    const saveMoodBtn = this.screen.getByText('Save Mood', { exact: true });
+    await saveMoodBtn.scrollIntoViewIfNeeded({ maxSwipes: 4, direction: 'up' });
+    await saveMoodBtn.tap();
     await expect(this.screen.getByText(name, { exact: false }).first()).toBeVisible({
       timeout: 8_000,
     });
@@ -128,26 +152,34 @@ export class JournalPage extends BasePage {
   }
 
   async insertAnchorLink(label: string, url: string): Promise<void> {
-    const anchorBtn = this.screen.getByText('🔗 Anchor', { exact: true });
+    await this.hideKeyboardIfVisible();
+    const anchorBtn = this.screen.getByText(/Anchor/i).first();
+    const toolbarAnchor = this.screen.getByText(/H2 Heading|Checkbox|Quote|Anchor|Time/).first();
+    await this.scrollChipStripTo(toolbarAnchor, anchorBtn, 6);
     await anchorBtn.tap();
     await expect(this.screen.getByText('Insert Anchor Link', { exact: true })).toBeVisible({
       timeout: 5_000,
     });
     await this.screen.getByPlaceholder('Anchor display text (e.g. Morning Routine)').fill(label);
+    await this.hideKeyboardIfVisible();
     await this.screen.getByPlaceholder('https://example.com').fill(url);
     await this.hideKeyboardIfVisible();
     await this.screen.getByText('Insert Anchor', { exact: true }).tap();
   }
 
   async insertTimestamp(): Promise<void> {
-    const timeBtn = this.screen.getByText('🕒 Time', { exact: true });
+    const timeBtn = this.screen.getByText(/Time/i).first();
+    const toolbarAnchor = this.screen.getByText(/H2 Heading|Checkbox|Quote|Anchor|Time/).first();
+    await this.scrollChipStripTo(toolbarAnchor, timeBtn, 6);
     if (await timeBtn.isVisible({ timeout: 2_000 })) {
       await timeBtn.tap();
     }
   }
 
   async linkJournalPage(targetTitle: string): Promise<void> {
-    const linkBtn = this.screen.getByText('📓 Link Journal', { exact: true });
+    const linkBtn = this.screen.getByText(/Link Journal/i).first();
+    const toolbarAnchor = this.screen.getByText(/H2 Heading|Checkbox|Quote|Anchor|Time/).first();
+    await this.scrollChipStripTo(toolbarAnchor, linkBtn, 6);
     await linkBtn.tap();
     await expect(this.screen.getByText('Link a Journal Page', { exact: true })).toBeVisible({
       timeout: 5_000,
@@ -156,7 +188,8 @@ export class JournalPage extends BasePage {
       .getByPlaceholder('Search journal pages by title or date...')
       .fill(targetTitle);
     await this.hideKeyboardIfVisible();
-    await this.screen.getByText(targetTitle, { exact: false }).first().tap();
+    // .last() targets the matching journal result row below the search input (which holds the same text)
+    await this.screen.getByText(targetTitle, { exact: false }).last().tap();
   }
 
   async filterByMood(moodLabel: string): Promise<void> {

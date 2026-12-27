@@ -25,7 +25,10 @@ export class FitnessPage extends BasePage {
       .first()
       .boundingBox();
     const { width } = await this.device.screenSize();
-    await this.screen.tap(Math.round(width - 44), Math.round(todayBox.y + todayBox.height / 2));
+    await this.screen.tap(
+      Math.round(width - (await this.dp(44))),
+      Math.round(todayBox.y + todayBox.height / 2)
+    );
   }
 
   async tapPrevDayArrow(): Promise<void> {
@@ -33,7 +36,7 @@ export class FitnessPage extends BasePage {
       .getByText(/Today|Tomorrow|Yesterday|\d{4}-\d{2}-\d{2}/)
       .first()
       .boundingBox();
-    await this.screen.tap(44, Math.round(todayBox.y + todayBox.height / 2));
+    await this.screen.tap(await this.dp(44), Math.round(todayBox.y + todayBox.height / 2));
   }
 
   async fillBodyMetrics(heightCm: string, currentKg: string, targetKg: string): Promise<void> {
@@ -50,31 +53,57 @@ export class FitnessPage extends BasePage {
     await row.tap();
   }
 
+  private async tapClosestAddButton(headerBox: { y: number; height: number }): Promise<void> {
+    const headerMidY = headerBox.y + headerBox.height / 2;
+    const rowTolerance = await this.dp(50);
+    const addButtons = this.screen.getByText('Add', { exact: true });
+    const count = await addButtons.count();
+    let bestIndex = -1;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < count; i++) {
+      const box = await addButtons.nth(i).boundingBox();
+      const dist = Math.abs(box.y + box.height / 2 - headerMidY);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIndex = i;
+      }
+    }
+    if (bestIndex >= 0 && bestDist < rowTolerance) {
+      await addButtons.nth(bestIndex).tap();
+    } else {
+      await addButtons.last().tap();
+    }
+  }
+
+  /**
+   * Scrolls past Water Intake to reach the dedicated Weight Training section header
+   * (avoiding the "Weight Training" item that also appears higher up in Daily Workout Plan).
+   */
+  private async scrollToWeightTrainingHeader() {
+    await this.scrollToText('Water Intake', { maxSwipes: 8, direction: 'up' });
+    await this.screen.swipe('up');
+    const header = this.screen.getByText('Weight Training', { exact: true }).last();
+    if (!(await header.isVisible({ timeout: 2_000 }))) {
+      await header.scrollIntoViewIfNeeded({ maxSwipes: 6, direction: 'up' });
+    }
+    return header;
+  }
+
   async addDailyPlanWorkout(
     slot: 'Morning Workout' | 'Evening Workout',
     name: string
   ): Promise<void> {
     await this.scrollToText(slot, { maxSwipes: 6 });
     const headerBox = await this.screen.getByText(slot, { exact: true }).boundingBox();
-    const addButtons = this.screen.getByText('Add', { exact: true });
-    const count = await addButtons.count();
-    for (let i = 0; i < count; i++) {
-      const btn = addButtons.nth(i);
-      const box = await btn.boundingBox();
-      if (Math.abs(box.y - headerBox.y) < 60) {
-        await btn.tap();
-        break;
-      }
-    }
+    await this.tapClosestAddButton(headerBox);
     await this.screen.getByPlaceholder('Workout name (e.g. Walking, Calisthenics...)').fill(name);
     await this.hideKeyboardIfVisible();
     await this.screen
       .getByText(/Save|Add/, { exact: false })
       .last()
       .tap();
-    await expect(this.screen.getByText(name, { exact: true }).first()).toBeVisible({
-      timeout: 8_000,
-    });
+    const added = await this.scrollToText(name, { maxSwipes: 4 });
+    await expect(added).toBeVisible({ timeout: 8_000 });
   }
 
   async decrementWaterGlasses(times = 1): Promise<void> {
@@ -93,18 +122,9 @@ export class FitnessPage extends BasePage {
   }
 
   async expectCustomLogoInWeightModal(logoLabel: string): Promise<void> {
-    await this.scrollToText('Weight Training', { maxSwipes: 8 });
-    const headerBox = await this.screen.getByText('Weight Training', { exact: true }).boundingBox();
-    const addButtons = this.screen.getByText('Add', { exact: true });
-    const count = await addButtons.count();
-    for (let i = 0; i < count; i++) {
-      const btn = addButtons.nth(i);
-      const box = await btn.boundingBox();
-      if (Math.abs(box.y - headerBox.y) < 60) {
-        await btn.tap();
-        break;
-      }
-    }
+    const header = await this.scrollToWeightTrainingHeader();
+    const headerBox = await header.boundingBox();
+    await this.tapClosestAddButton(headerBox);
     await expect(this.screen.getByText(logoLabel, { exact: false }).first()).toBeVisible({
       timeout: 8_000,
     });
@@ -128,29 +148,14 @@ export class FitnessPage extends BasePage {
    * Tapping the "Weight Training" header expands/collapses its list.
    */
   async toggleWeightTrainingExpanded(): Promise<void> {
-    const header = await this.scrollToText('Weight Training', { maxSwipes: 8 });
+    const header = await this.scrollToWeightTrainingHeader();
     await header.tap();
   }
 
   async addWeightTrainingWorkout(name: string): Promise<void> {
-    await this.scrollToText('Weight Training', { maxSwipes: 8 });
-    // Tap the "Add" button aligned with the Weight Training header
-    const headerBox = await this.screen.getByText('Weight Training', { exact: true }).boundingBox();
-    const addButtons = this.screen.getByText('Add', { exact: true });
-    const count = await addButtons.count();
-    let tapped = false;
-    for (let i = 0; i < count; i++) {
-      const btn = addButtons.nth(i);
-      const box = await btn.boundingBox();
-      if (Math.abs(box.y - headerBox.y) < 60) {
-        await btn.tap();
-        tapped = true;
-        break;
-      }
-    }
-    if (!tapped) {
-      await addButtons.last().tap();
-    }
+    const header = await this.scrollToWeightTrainingHeader();
+    const headerBox = await header.boundingBox();
+    await this.tapClosestAddButton(headerBox);
 
     await expect(this.screen.getByText('Add Weight Training', { exact: true })).toBeVisible({
       timeout: 5_000,
@@ -158,9 +163,15 @@ export class FitnessPage extends BasePage {
     await this.screen.getByPlaceholder('e.g. Bench Press, Deadlift, Bicep Curls...').fill(name);
     await this.hideKeyboardIfVisible();
     await this.screen.getByText('Add Workout', { exact: true }).tap();
-    await expect(this.screen.getByText(name, { exact: false }).first()).toBeVisible({
-      timeout: 8_000,
-    });
+
+    // Weight Training is collapsed by default (v2.2.6) and sits below Water Intake
+    const wtHeader = await this.scrollToWeightTrainingHeader();
+    const addedItem = this.screen.getByText(name, { exact: false }).first();
+    if (!(await addedItem.isVisible({ timeout: 2_000 }))) {
+      await wtHeader.tap();
+      await addedItem.scrollIntoViewIfNeeded({ maxSwipes: 4, direction: 'up' });
+    }
+    await expect(addedItem).toBeVisible({ timeout: 8_000 });
   }
 
   /**
@@ -168,35 +179,26 @@ export class FitnessPage extends BasePage {
    */
   async addMandatorySupplement(foodName: string): Promise<void> {
     await this.scrollToText('Mandatory Supplements', { maxSwipes: 10 });
-    const headerBox = await this.screen
-      .getByText('Mandatory Supplements', { exact: true })
-      .boundingBox();
-    const addButtons = this.screen.getByText('Add', { exact: true });
-    const count = await addButtons.count();
-    let tapped = false;
-    for (let i = 0; i < count; i++) {
-      const btn = addButtons.nth(i);
-      const box = await btn.boundingBox();
-      if (Math.abs(box.y - headerBox.y) < 60) {
-        await btn.tap();
-        tapped = true;
-        break;
-      }
-    }
-    if (!tapped) {
-      await addButtons.last().tap();
-    }
+    const header = this.screen.getByText('Mandatory Supplements', { exact: true }).first();
+    const headerBox = await header.boundingBox();
+    await this.tapClosestAddButton(headerBox);
 
     await expect(this.screen.getByText('Add Mandatory Supplement', { exact: true })).toBeVisible({
       timeout: 5_000,
     });
-    await expect(this.screen.getByText('Food Logos', { exact: true })).toBeVisible();
+    await expect(this.screen.getByText(/Food Logos/i)).toBeVisible();
     await this.screen.getByPlaceholder('e.g. Boiled Egg, Whey Protein, Creatine...').fill(foodName);
     await this.hideKeyboardIfVisible();
     await this.screen.getByText('Add Food', { exact: true }).tap();
-    await expect(this.screen.getByText(foodName, { exact: false }).first()).toBeVisible({
-      timeout: 8_000,
-    });
+
+    // Mandatory Supplements is also collapsed by default; expand if needed to verify the new row
+    const supHeader = await this.scrollToText('Mandatory Supplements', { maxSwipes: 10 });
+    const addedFood = this.screen.getByText(foodName, { exact: false }).first();
+    if (!(await addedFood.isVisible({ timeout: 2_000 }))) {
+      await supHeader.tap();
+      await addedFood.scrollIntoViewIfNeeded({ maxSwipes: 4, direction: 'up' });
+    }
+    await expect(addedFood).toBeVisible({ timeout: 8_000 });
   }
 
   async openCustomizeModal(): Promise<void> {
@@ -205,7 +207,7 @@ export class FitnessPage extends BasePage {
     await expect(this.screen.getByText('Customize Fitness', { exact: true })).toBeVisible({
       timeout: 5_000,
     });
-    await expect(this.screen.getByText('Active Sections', { exact: true })).toBeVisible();
+    await expect(this.screen.getByText(/Active Sections/i)).toBeVisible();
   }
 
   async saveCustomizeTargets(): Promise<void> {

@@ -35,11 +35,11 @@ test.describe(
         await tasksPage.filterBy('Today');
         await expect(screen.getByText(oneOffTask.title, { exact: true }).first()).toBeVisible();
 
-        // Edit existing task & complete directly in Tasks -> verify in Completed filter
+        // Edit existing task & complete directly in Tasks -> verify in Done filter
         const editedTitle = `${oneOffTask.title} Updated`;
         await tasksPage.editTask(oneOffTask.title, editedTitle);
         await tasksPage.completeTaskInList(editedTitle);
-        await tasksPage.filterBy('Completed');
+        await tasksPage.filterBy('Done');
         await expect(screen.getByText(editedTitle, { exact: true }).first()).toBeVisible({
           timeout: 8_000,
         });

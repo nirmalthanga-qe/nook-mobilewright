@@ -4,7 +4,7 @@ import { BasePage } from './BasePage.js';
 export type HomeModuleLabel =
   | 'Who Am I?'
   | 'My Favorites'
-  | 'Notes'
+  | 'Sticky Notes'
   | 'Tasks'
   | 'Fitness'
   | 'Calendar'
@@ -57,9 +57,14 @@ export class HomePage extends BasePage {
   async toggleHomeEditMode(): Promise<void> {
     await this.scrollToText('Today at a Glance', { direction: 'down', maxSwipes: 6 });
     const { width } = await this.device.screenSize();
-    const glanceBox = await this.todayAtAGlanceTitle.boundingBox();
-    // Edit icon sits in top-right header row above Today at a Glance (left of Lock icon)
-    await this.screen.tap(Math.round(width - 82), Math.max(88, Math.round(glanceBox.y - 54)));
+    const dateHeader = this.screen
+      .getByText(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),/)
+      .first();
+    const dateBox = await dateHeader.boundingBox();
+    // Edit icon sits in top-right header row aligned with the greeting/date block (left of Lock icon)
+    const x = Math.round(width - (await this.dp(82)));
+    const y = Math.max(await this.dp(48), Math.round(dateBox.y - (await this.dp(8))));
+    await this.screen.tap(x, y);
   }
 
   async expectEditModeAndReset(): Promise<void> {

@@ -49,7 +49,10 @@ export class StickyNotesPage extends BasePage {
     if (opts?.pickAlternateColor) {
       const titleBox = await this.titleInput.boundingBox();
       // Tap 3rd pastel swatch above title input (expanded colors v2.2.13)
-      await this.screen.tap(140, Math.max(80, Math.round(titleBox.y - 26)));
+      await this.screen.tap(
+        await this.dp(140),
+        Math.max(await this.dp(80), Math.round(titleBox.y - (await this.dp(26))))
+      );
     }
     if (title) {
       await this.titleInput.fill(title);
@@ -63,15 +66,28 @@ export class StickyNotesPage extends BasePage {
   }
 
   async toggleArchiveFilter(): Promise<void> {
-    const headerBox = await this.heading.boundingBox();
-    const { width } = await this.device.screenSize();
-    // Archive icon button sits left of Lock and + Sticky in top-right header
-    await this.screen.tap(Math.round(width - 154), Math.round(headerBox.y + headerBox.height / 2));
+    const stickyBox = await this.addStickyButton.boundingBox();
+    // "Sticky" text sits inside the "+ Sticky" pill; Lock icon is ~58dp left, Archive icon is ~105dp left
+    await this.screen.tap(
+      Math.round(stickyBox.x - (await this.dp(105))),
+      Math.round(stickyBox.y + stickyBox.height / 2)
+    );
   }
 
   async swipeRightToArchive(titleOrBody: string): Promise<void> {
     const card = await this.scrollToText(titleOrBody, { exact: false, maxSwipes: 6 });
-    await card.swipe({ direction: 'right' });
+    const box = await card.boundingBox();
+    const { width } = await this.device.screenSize();
+    await this.screen.swipe('right', {
+      startX: Math.round(box.x + box.width * 0.2),
+      startY: Math.round(box.y + box.height / 2),
+      distance: Math.round(width * 0.45),
+      duration: 300,
+    });
+    const confirmArchive = this.screen.getByText(/^(Archive|Unarchive)$/i).last();
+    if (await confirmArchive.isVisible({ timeout: 4_000 })) {
+      await confirmArchive.tap();
+    }
   }
 
   async expectMakeFullNoteVisibleInOpenedSticky(): Promise<void> {
@@ -105,7 +121,20 @@ export class StickyNotesPage extends BasePage {
 
   async swipeLeftToTrash(titleOrBody: string): Promise<void> {
     const card = await this.scrollToText(titleOrBody, { exact: false, maxSwipes: 6 });
-    await card.swipe({ direction: 'left' });
+    const box = await card.boundingBox();
+    const { width } = await this.device.screenSize();
+    const startX = Math.round(box.x + box.width * 0.85);
+    const distance = Math.min(Math.round(width * 0.4), Math.max(120, startX - 40));
+    await this.screen.swipe('left', {
+      startX,
+      startY: Math.round(box.y + box.height / 2),
+      distance,
+      duration: 300,
+    });
+    const confirmTrash = this.screen.getByText(/^Move to Trash$/i).last();
+    if (await confirmTrash.isVisible({ timeout: 4_000 })) {
+      await confirmTrash.tap();
+    }
   }
 
   async expectUndoSnackbarAndTapUndo(): Promise<void> {

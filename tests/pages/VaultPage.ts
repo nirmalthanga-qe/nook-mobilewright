@@ -25,6 +25,8 @@ export class VaultPage extends BasePage {
   }
 
   async createAlbum(albumName: string): Promise<void> {
+    const allChip = this.screen.getByText(/^All \(/).first();
+    await this.scrollChipStripTo(allChip, this.addAlbumButton, 6);
     await this.addAlbumButton.tap();
     await expect(this.screen.getByText('New Vault Album', { exact: true })).toBeVisible({
       timeout: 5_000,
@@ -38,10 +40,10 @@ export class VaultPage extends BasePage {
   }
 
   async openVaultPinModal(): Promise<void> {
-    const headerBox = await this.heading.boundingBox();
-    const { width } = await this.device.screenSize();
-    // Shield/PIN icon sits in Vault top-right header
-    await this.screen.tap(Math.round(width - 46), Math.round(headerBox.y + headerBox.height / 2));
+    await this.screen
+      .getByText(/Add Lock|Vault PIN/)
+      .first()
+      .tap();
     await expect(this.screen.getByPlaceholder('New 6-digit Vault PIN')).toBeVisible({
       timeout: 5_000,
     });
@@ -73,7 +75,7 @@ export class VaultPage extends BasePage {
       await this.hideKeyboardIfVisible();
     }
     await this.screen.getByText('Disable', { exact: true }).tap();
-    const confirmDisable = this.screen.getByText('Disable', { exact: true }).last();
+    const confirmDisable = this.screen.getByText(/^Disable$/i).last();
     if (await confirmDisable.isVisible({ timeout: 3_000 })) {
       await confirmDisable.tap();
     }

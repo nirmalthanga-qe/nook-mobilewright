@@ -61,7 +61,14 @@ test.describe(
       await expect(screen.getByText(scratchNote, { exact: false }).first()).toBeVisible();
       await homePage.clearScratchpad();
 
-      for (const label of ['Notes', 'Tasks', 'Fitness', 'Calendar', 'Journal', 'Automotive']) {
+      for (const label of [
+        'Sticky Notes',
+        'Tasks',
+        'Fitness',
+        'Calendar',
+        'Journal',
+        'Automotive',
+      ]) {
         const tile = screen.getByText(label, { exact: true }).first();
         await tile.scrollIntoViewIfNeeded({ maxSwipes: 6, direction: 'up' });
         await expect(tile).toBeVisible();

@@ -41,9 +41,13 @@ export class DocumentsPage extends BasePage {
       await this.screen.getByPlaceholder('Holder / Owner Name').fill(opts.holder);
     }
     if (opts.expiryDDMMYYYY) {
-      await this.screen.getByPlaceholder('Expiry (DD-MM-YYYY)').fill(opts.expiryDDMMYYYY);
+      await this.hideKeyboardIfVisible();
+      const expiryInput = this.screen.getByPlaceholder('Expiry (DD-MM-YYYY)');
+      await expiryInput.scrollIntoViewIfNeeded({ maxSwipes: 3, direction: 'up' });
+      await expiryInput.fill(opts.expiryDDMMYYYY);
     }
     await this.hideKeyboardIfVisible();
+    await this.saveButton.scrollIntoViewIfNeeded({ maxSwipes: 4, direction: 'up' });
     await this.saveButton.tap();
     await expect(this.screen.getByText(opts.label, { exact: false }).first()).toBeVisible({
       timeout: 10_000,
@@ -60,6 +64,11 @@ export class DocumentsPage extends BasePage {
   }): Promise<void> {
     await this.selectTab('Insurance');
     await this.addButton.tap();
+    await expect(this.screen.getByText('Add to Documents', { exact: true })).toBeVisible({
+      timeout: 5_000,
+    });
+    // Add to Documents modal always defaults to IDs; switch domain chip inside the modal
+    await this.screen.getByText('Insurance', { exact: true }).last().tap();
     await this.screen.getByPlaceholder('Policy Number *').fill(opts.policyNumber);
     await this.screen.getByPlaceholder('Plan / Policy Name').fill(opts.planName);
     await this.screen.getByPlaceholder('Provider (HDFC Ergo, LIC...)').fill(opts.provider);
@@ -72,9 +81,13 @@ export class DocumentsPage extends BasePage {
       await this.screen.getByPlaceholder('Sum Insured').fill(opts.coverage);
     }
     if (opts.renewalDDMMYYYY) {
-      await this.screen.getByPlaceholder('Renewal (DD-MM-YYYY)').fill(opts.renewalDDMMYYYY);
+      await this.hideKeyboardIfVisible();
+      const renewalInput = this.screen.getByPlaceholder('Renewal (DD-MM-YYYY)');
+      await renewalInput.scrollIntoViewIfNeeded({ maxSwipes: 3, direction: 'up' });
+      await renewalInput.fill(opts.renewalDDMMYYYY);
     }
     await this.hideKeyboardIfVisible();
+    await this.saveButton.scrollIntoViewIfNeeded({ maxSwipes: 4, direction: 'up' });
     await this.saveButton.tap();
     await expect(this.screen.getByText(opts.planName, { exact: false }).first()).toBeVisible({
       timeout: 10_000,
@@ -91,6 +104,10 @@ export class DocumentsPage extends BasePage {
   }): Promise<void> {
     await this.selectTab('Banking');
     await this.addButton.tap();
+    await expect(this.screen.getByText('Add to Documents', { exact: true })).toBeVisible({
+      timeout: 5_000,
+    });
+    await this.screen.getByText('Banking', { exact: true }).last().tap();
     await this.screen.getByPlaceholder('Bank Name * (e.g. HDFC, ICICI, SBI)').fill(opts.bankName);
     await this.screen.getByPlaceholder('Card Name (e.g. Regalia Gold)').fill(opts.cardName);
     await this.screen.getByPlaceholder('Card Number').fill(opts.cardNumber);
@@ -98,12 +115,19 @@ export class DocumentsPage extends BasePage {
       await this.screen.getByPlaceholder('Holder Name').fill(opts.holderName);
     }
     if (opts.expiryMMYY) {
-      await this.screen.getByPlaceholder('Expiry (MM/YY)').fill(opts.expiryMMYY);
+      await this.hideKeyboardIfVisible();
+      const expiryInput = this.screen.getByPlaceholder('Expiry (MM/YY)');
+      await expiryInput.scrollIntoViewIfNeeded({ maxSwipes: 3, direction: 'up' });
+      await expiryInput.fill(opts.expiryMMYY);
     }
     if (opts.cvv) {
-      await this.screen.getByPlaceholder('CVV').fill(opts.cvv);
+      await this.hideKeyboardIfVisible();
+      const cvvInput = this.screen.getByPlaceholder('CVV');
+      await cvvInput.scrollIntoViewIfNeeded({ maxSwipes: 3, direction: 'up' });
+      await cvvInput.fill(opts.cvv);
     }
     await this.hideKeyboardIfVisible();
+    await this.saveButton.scrollIntoViewIfNeeded({ maxSwipes: 4, direction: 'up' });
     await this.saveButton.tap();
     await expect(this.screen.getByText(opts.cardName, { exact: false }).first()).toBeVisible({
       timeout: 10_000,
@@ -111,11 +135,17 @@ export class DocumentsPage extends BasePage {
   }
 
   async createCustomDocumentType(name: string): Promise<void> {
-    await this.screen.getByText('Type', { exact: true }).first().tap();
+    // Open Add to Documents modal where "+ Type" chip is always unobstructed and never edge-clipped
+    await this.addButton.tap();
+    await expect(this.screen.getByText('Add to Documents', { exact: true })).toBeVisible({
+      timeout: 5_000,
+    });
+    await this.screen.getByText('Type', { exact: true }).last().tap();
     await this.screen
       .getByPlaceholder('Document type (e.g. Medical, Education, Property, Tax)')
       .fill(name);
     await this.hideKeyboardIfVisible();
+    await this.saveButton.scrollIntoViewIfNeeded({ maxSwipes: 4, direction: 'up' });
     await this.saveButton.tap();
     await expect(this.screen.getByText(name, { exact: false }).first()).toBeVisible({
       timeout: 8_000,
@@ -131,22 +161,30 @@ export class DocumentsPage extends BasePage {
   }): Promise<void> {
     await this.selectTab('Banking');
     await this.addButton.tap();
-    const accountChip = this.screen.getByText(/Bank Account|Account/i).first();
-    if (await accountChip.isVisible({ timeout: 2_000 })) {
-      await accountChip.tap();
-    }
+    await expect(this.screen.getByText('Add to Documents', { exact: true })).toBeVisible({
+      timeout: 5_000,
+    });
+    await this.screen.getByText('Banking', { exact: true }).last().tap();
+    await this.screen.getByText('Account', { exact: true }).last().tap();
     await this.screen.getByPlaceholder('Bank Name * (e.g. HDFC, ICICI, SBI)').fill(opts.bankName);
     await this.screen
       .getByPlaceholder('Account Label (e.g. Primary Savings)')
       .fill(opts.accountLabel);
     await this.screen.getByPlaceholder('Account Number').fill(opts.accountNumber);
     if (opts.ifscCode) {
-      await this.screen.getByPlaceholder('IFSC Code').fill(opts.ifscCode);
+      await this.hideKeyboardIfVisible();
+      const ifscInput = this.screen.getByPlaceholder('IFSC Code');
+      await ifscInput.scrollIntoViewIfNeeded({ maxSwipes: 3, direction: 'up' });
+      await ifscInput.fill(opts.ifscCode);
     }
     if (opts.branchOrUpi) {
-      await this.screen.getByPlaceholder('Branch / UPI ID').fill(opts.branchOrUpi);
+      await this.hideKeyboardIfVisible();
+      const branchInput = this.screen.getByPlaceholder('Branch / UPI ID');
+      await branchInput.scrollIntoViewIfNeeded({ maxSwipes: 3, direction: 'up' });
+      await branchInput.fill(opts.branchOrUpi);
     }
     await this.hideKeyboardIfVisible();
+    await this.saveButton.scrollIntoViewIfNeeded({ maxSwipes: 4, direction: 'up' });
     await this.saveButton.tap();
     await expect(this.screen.getByText(opts.accountLabel, { exact: false }).first()).toBeVisible({
       timeout: 10_000,
@@ -161,14 +199,20 @@ export class DocumentsPage extends BasePage {
     const box = await titleEl.boundingBox();
     const { width } = await this.device.screenSize();
     // Eye icon sits in cardTop right-side (left of edit icon) directly above cardTitle
-    await this.screen.tap(Math.round(width - 82), Math.max(80, Math.round(box.y - 26)));
+    await this.screen.tap(
+      Math.round(width - (await this.dp(85))),
+      Math.max(await this.dp(80), Math.round(box.y - (await this.dp(26))))
+    );
   }
 
   async openEditOnCard(cardTitle: string): Promise<void> {
     const titleEl = await this.scrollToText(cardTitle, { exact: false, maxSwipes: 6 });
     const box = await titleEl.boundingBox();
     const { width } = await this.device.screenSize();
-    await this.screen.tap(Math.round(width - 42), Math.max(80, Math.round(box.y - 26)));
+    await this.screen.tap(
+      Math.round(width - (await this.dp(47))),
+      Math.max(await this.dp(80), Math.round(box.y - (await this.dp(26))))
+    );
   }
 
   async tapAttachPdfInEditor(): Promise<void> {

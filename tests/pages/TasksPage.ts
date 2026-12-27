@@ -2,7 +2,7 @@ import { expect } from '@mobilewright/test';
 import { BasePage } from './BasePage.js';
 
 export type TaskPriorityLabel = 'Low' | 'Medium' | 'High';
-export type TaskFilterLabel = 'Pending' | 'Today' | 'Completed' | 'All';
+export type TaskFilterLabel = 'Pending' | 'Today' | 'Done' | 'All';
 
 export class TasksPage extends BasePage {
   get heading() {
@@ -93,17 +93,25 @@ export class TasksPage extends BasePage {
   async completeTaskInList(title: string): Promise<void> {
     const row = await this.scrollToText(title, { maxSwipes: 6 });
     const box = await row.boundingBox();
-    // Circle checkbox icon sits on the left edge of the task card
-    await this.screen.tap(Math.max(36, Math.round(box.x - 24)), Math.round(box.y + box.height / 2));
+    // Circle checkbox icon sits ~43dp from the left edge of the screen inside the task card
+    await this.screen.tap(await this.dp(43), Math.round(box.y + box.height / 2));
   }
 
   async swipeTaskToTrash(title: string): Promise<void> {
     const row = await this.scrollToText(title, { maxSwipes: 6 });
     await row.swipe({ direction: 'left' });
+    const confirmTrash = this.screen.getByText(/^Move to Trash$/i).last();
+    if (await confirmTrash.isVisible({ timeout: 3_000 })) {
+      await confirmTrash.tap();
+    }
   }
 
   async swipeTaskToArchive(title: string): Promise<void> {
     const row = await this.scrollToText(title, { maxSwipes: 6 });
     await row.swipe({ direction: 'right' });
+    const confirmArchive = this.screen.getByText(/^(Archive|Unarchive)$/i).last();
+    if (await confirmArchive.isVisible({ timeout: 3_000 })) {
+      await confirmArchive.tap();
+    }
   }
 }

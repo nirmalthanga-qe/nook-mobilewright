@@ -47,7 +47,7 @@ export const TestDataFactory = {
         'Quiet evening gratitude.',
       ].join('\n'),
       checkItemText: `Finish 40m walk (${tag})`,
-      link: { title: `Docs ${tag}`, url: 'https://example.com/nook' },
+      link: { title: `Docs ${tag}`, url: 'example.com/nook' },
     };
   },
 

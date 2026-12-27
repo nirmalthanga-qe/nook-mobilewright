@@ -24,7 +24,7 @@ test.describe(
     }) => {
       await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
       await homePage.goHome();
-      await homePage.openModule('Notes');
+      await homePage.openModule('Sticky Notes');
       await stickyNotesPage.expectLoaded();
 
       const persistNote = TestDataFactory.stickyNote({ body: 'Cold restart AES-256 SQLite check' });
@@ -36,7 +36,7 @@ test.describe(
 
       await lockPage.unlockWithPin(NOOK_CONFIG.testPin);
       await homePage.goHome();
-      await homePage.openModule('Notes');
+      await homePage.openModule('Sticky Notes');
       await stickyNotesPage.expectLoaded();
 
       const persisted = await stickyNotesPage.scrollToText(persistNote.title, {
@@ -54,7 +54,7 @@ test.describe(
     }) => {
       await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
       await homePage.goHome();
-      await homePage.openModule('Notes');
+      await homePage.openModule('Sticky Notes');
       await stickyNotesPage.expectLoaded();
 
       const boundary = TestDataFactory.unicodeBoundary();

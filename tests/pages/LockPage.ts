@@ -105,14 +105,17 @@ export class LockPage extends BasePage {
     }
     if (await this.setupTitle.isVisible()) {
       await this.setupNewPin(pin);
-      return;
-    }
-    if ((await this.pinLaunchButton.isVisible()) || (await this.usePinFallbackButton.isVisible())) {
+    } else if (
+      (await this.pinLaunchButton.isVisible()) ||
+      (await this.usePinFallbackButton.isVisible())
+    ) {
       await this.unlockWithPin(pin);
-      return;
-    }
-    if (await this.unlockSubtitle.isVisible()) {
+    } else if (await this.unlockSubtitle.isVisible()) {
       await this.enterDigits(pin);
     }
+
+    await expect(this.screen.getByText('More', { exact: true }).last()).toBeVisible({
+      timeout: 15_000,
+    });
   }
 }

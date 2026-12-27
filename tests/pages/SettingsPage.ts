@@ -39,14 +39,22 @@ export class SettingsPage extends BasePage {
     const count = await switches.count();
     const labelBox = await this.screen.getByText(labelText, { exact: true }).boundingBox();
     const labelMidY = labelBox.y + labelBox.height / 2;
+    const rowTolerance = await this.dp(50);
 
+    let bestIndex = -1;
+    let bestDist = Number.POSITIVE_INFINITY;
     for (let i = 0; i < count; i++) {
       const sw = switches.nth(i);
       const box = await sw.boundingBox();
       const swMidY = box.y + box.height / 2;
-      if (Math.abs(swMidY - labelMidY) < 85) {
-        return sw;
+      const dist = Math.abs(swMidY - labelMidY);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIndex = i;
       }
+    }
+    if (bestIndex >= 0 && bestDist < rowTolerance) {
+      return switches.nth(bestIndex);
     }
     throw new Error(`Could not locate switch aligned with "${labelText}"`);
   }

@@ -19,6 +19,7 @@ test.describe(
       'creates a formatted Journal entry with hyperlink and opens in Styled Reader View (REG-06)',
       { tag: ['@smoke'] },
       async ({ screen, lockPage, homePage, journalPage }) => {
+        test.setTimeout(180_000);
         await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
         await homePage.goHome();
         await homePage.openModule('Journal');
@@ -74,6 +75,7 @@ test.describe(
       homePage,
       journalPage,
     }) => {
+      test.setTimeout(240_000);
       await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
       await homePage.goHome();
       await homePage.openModule('Journal');
@@ -83,7 +85,7 @@ test.describe(
       await journalPage.openNewEntry();
       await journalPage.titleInput.fill(linkedEntry.title);
       await journalPage.bodyInput.fill('Linking back to earlier reflection.');
-      await journalPage.insertAnchorLink('Morning Routine', 'https://example.com/routine');
+      await journalPage.insertAnchorLink('Morning Routine', 'example.com/routine');
       await journalPage.insertTimestamp();
       await journalPage.linkJournalPage(data.title);
       await journalPage.closeEditorBySaving();

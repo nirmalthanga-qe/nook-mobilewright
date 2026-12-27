@@ -20,6 +20,7 @@
     "test:settings": "mobilewright test tests/specs/09-settings-archive-trash.spec.ts",
     "test:edge": "mobilewright test tests/specs/10-mobile-edge-security.spec.ts",
     "test:os-picker": "mobilewright test tests/specs/11-os-pickers-backup-e2e.spec.ts",
+    "install-apk": "adb install -r \"${NOOK_APK_PATH:-../nook/android/app/build/outputs/apk/release/app-release.apk}\"",
     "doctor": "mobilewright doctor",
     "devices": "mobilewright devices",
     "inspect": "mobilewright inspect",

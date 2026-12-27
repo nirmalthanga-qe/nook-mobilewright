@@ -22,7 +22,7 @@ test.describe(
     }) => {
       await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
       await homePage.goHome();
-      await homePage.openModule('Notes');
+      await homePage.openModule('Sticky Notes');
 
       await stickyNotesPage.expectLoaded();
       await expect(screen.getByText('Sticky Notes', { exact: true }).first()).toBeVisible();
@@ -37,7 +37,7 @@ test.describe(
     }) => {
       await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
       await homePage.goHome();
-      await homePage.openModule('Notes');
+      await homePage.openModule('Sticky Notes');
       await stickyNotesPage.expectLoaded();
 
       await stickyNotesPage.createStickyNote(noteData.title, noteData.body, {
@@ -61,7 +61,7 @@ test.describe(
       async ({ screen, lockPage, homePage, stickyNotesPage }) => {
         await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
         await homePage.goHome();
-        await homePage.openModule('Notes');
+        await homePage.openModule('Sticky Notes');
         await stickyNotesPage.expectLoaded();
 
         const archivedSticky = TestDataFactory.stickyNote({ body: 'Archive toggle coverage' });
@@ -83,7 +83,7 @@ test.describe(
       async ({ screen, lockPage, homePage, stickyNotesPage }) => {
         await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
         await homePage.goHome();
-        await homePage.openModule('Notes');
+        await homePage.openModule('Sticky Notes');
         await stickyNotesPage.expectLoaded();
 
         await stickyNotesPage.createStickyNote(tempSticky.title, tempSticky.body);

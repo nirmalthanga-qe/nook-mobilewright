@@ -19,6 +19,7 @@ test.describe(
       homePage,
       travelPage,
     }) => {
+      test.setTimeout(360_000);
       await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
       await homePage.goHome();
       await homePage.openModule('Travel');

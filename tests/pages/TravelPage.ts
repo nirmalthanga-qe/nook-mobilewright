@@ -20,7 +20,9 @@ export class TravelPage extends BasePage {
   }
 
   async addPackingItem(name: string, category?: string): Promise<void> {
-    await this.scrollToText('Item', { direction: 'down', maxSwipes: 6 });
+    if (!(await this.addItemButton.isVisible({ timeout: 500 }))) {
+      await this.scrollToText('Item', { direction: 'down', maxSwipes: 6 });
+    }
     await this.addItemButton.tap();
     await this.screen
       .getByPlaceholder('Item name (e.g. Trekking Bag, Toothbrush, T-Shirts, Pen)')
@@ -33,12 +35,19 @@ export class TravelPage extends BasePage {
       }
     }
     await this.screen.getByText('Save Item', { exact: true }).tap();
-    const added = await this.scrollToText(name, { maxSwipes: 6 });
+    const added = this.screen.getByText(name, { exact: true }).first();
+    if (!(await added.isVisible({ timeout: 3_000 }))) {
+      await added.scrollIntoViewIfNeeded({ maxSwipes: 6, direction: 'up' });
+    }
     await expect(added).toBeVisible({ timeout: 8_000 });
   }
 
   async addCustomCategory(name: string): Promise<void> {
-    await this.scrollToText('Category', { direction: 'down', maxSwipes: 6 });
+    const allChip = this.screen.getByText('All', { exact: true }).first();
+    if (!(await allChip.isVisible({ timeout: 1_000 }))) {
+      await this.scrollToText('All', { direction: 'down', maxSwipes: 6 });
+    }
+    await this.scrollChipStripTo(allChip, this.addCategoryButton, 6);
     await this.addCategoryButton.tap();
     await this.screen
       .getByPlaceholder('Category name (e.g. Electronics, Medicine, Trekking)')
@@ -56,8 +65,15 @@ export class TravelPage extends BasePage {
   }
 
   async resetChecklist(): Promise<void> {
-    const resetBtn = await this.scrollToText('Reset', { direction: 'down', maxSwipes: 8 });
+    const resetBtn = this.screen.getByText('Reset', { exact: true }).first();
+    if (!(await resetBtn.isVisible({ timeout: 1_500 }))) {
+      await resetBtn.scrollIntoViewIfNeeded({ maxSwipes: 8, direction: 'down' });
+    }
     await resetBtn.tap();
+    const confirmReset = this.screen.getByText(/^Reset$/i).last();
+    if (await confirmReset.isVisible({ timeout: 3_000 })) {
+      await confirmReset.tap();
+    }
   }
 
   async setTripNotes(notes: string): Promise<void> {
@@ -80,7 +96,10 @@ export class TravelPage extends BasePage {
     // Tap the add button next to Place input
     const inputBox = await input.boundingBox();
     const { width } = await this.device.screenSize();
-    await this.screen.tap(Math.round(width - 42), Math.round(inputBox.y + inputBox.height / 2));
+    await this.screen.tap(
+      Math.round(width - (await this.dp(42))),
+      Math.round(inputBox.y + inputBox.height / 2)
+    );
     await expect(this.screen.getByText(placeName, { exact: false }).first()).toBeVisible({
       timeout: 8_000,
     });
@@ -107,7 +126,10 @@ export class TravelPage extends BasePage {
     await this.hideKeyboardIfVisible();
     const box = await activityInput.boundingBox();
     const { width } = await this.device.screenSize();
-    await this.screen.tap(Math.round(width - 42), Math.round(box.y + box.height / 2));
+    await this.screen.tap(
+      Math.round(width - (await this.dp(42))),
+      Math.round(box.y + box.height / 2)
+    );
     await expect(this.screen.getByText(opts.title, { exact: false }).first()).toBeVisible({
       timeout: 8_000,
     });

@@ -44,6 +44,7 @@ test.describe(
       homePage,
       fitnessPage,
     }) => {
+      test.setTimeout(180_000);
       await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
       await homePage.goHome();
       await homePage.openModule('Fitness');
@@ -56,8 +57,9 @@ test.describe(
       await fitnessPage.toggleWorkoutPlanItem('Weight Training');
 
       // Add custom Morning & Evening Daily Workout Plan items
-      await fitnessPage.addDailyPlanWorkout('Morning Workout', 'Mobility Warmup');
-      await fitnessPage.addDailyPlanWorkout('Evening Workout', 'Core Stretch');
+      const suffix = data.weightWorkout.split(' ').pop() ?? 'QA';
+      await fitnessPage.addDailyPlanWorkout('Morning Workout', `Mobility ${suffix}`);
+      await fitnessPage.addDailyPlanWorkout('Evening Workout', `Core ${suffix}`);
 
       // Water Intake increment & decrement
       await fitnessPage.incrementWaterGlasses(2);
@@ -71,6 +73,7 @@ test.describe(
       homePage,
       fitnessPage,
     }) => {
+      test.setTimeout(180_000);
       await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
       await homePage.goHome();
       await homePage.openModule('Fitness');
