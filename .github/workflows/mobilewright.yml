@@ -157,7 +157,7 @@ jobs:
 
       - name: Upload Shard Blob & JUnit Artifacts
         if: always() && steps.resolve_apk.outputs.found == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: shard-artifacts-${{ matrix.shard }}
           path: |
@@ -207,7 +207,7 @@ jobs:
 
       - name: Upload Merged HTML Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mobilewright-merged-html-report
           path: |
@@ -274,7 +274,7 @@ jobs:
 
       - name: Upload Cloud Test Report
         if: always() && steps.cloud_ready.outputs.ready == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mobilewright-cloud-report
           path: |
