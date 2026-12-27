@@ -24,6 +24,19 @@ export class VaultPage extends BasePage {
     await expect(this.privateCameraButton).toBeVisible({ timeout: 10_000 });
   }
 
+  /**
+   * Unlocks Photo Vault if a secondary Vault PIN was left enabled by an earlier run.
+   */
+  async unlockIfLocked(pin: string): Promise<void> {
+    if (
+      await this.screen
+        .getByText('Photo Vault Locked', { exact: true })
+        .isVisible({ timeout: 2_000 })
+    ) {
+      await this.unlockVaultWithPin(pin);
+    }
+  }
+
   async createAlbum(albumName: string): Promise<void> {
     const allChip = this.screen.getByText(/^All \(/).first();
     await this.scrollChipStripTo(allChip, this.addAlbumButton, 6);
@@ -41,7 +54,8 @@ export class VaultPage extends BasePage {
 
   async openVaultPinModal(): Promise<void> {
     await this.screen
-      .getByText(/Add Lock|Vault PIN/)
+      .getByText('Add Lock', { exact: true })
+      .or(this.screen.getByText('Vault PIN', { exact: true }))
       .first()
       .tap();
     await expect(this.screen.getByPlaceholder('New 6-digit Vault PIN')).toBeVisible({
@@ -51,10 +65,30 @@ export class VaultPage extends BasePage {
 
   async enableSecondaryVaultPin(pin: string): Promise<void> {
     await this.openVaultPinModal();
+    const curInput = this.screen.getByPlaceholder('Current Vault PIN');
+    if (await curInput.isVisible({ timeout: 1_500 })) {
+      await curInput.fill(pin);
+    }
     await this.screen.getByPlaceholder('New 6-digit Vault PIN').fill(pin);
     await this.screen.getByPlaceholder('Confirm 6-digit Vault PIN').fill(pin);
     await this.hideKeyboardIfVisible();
     await this.screen.getByText('Save PIN', { exact: true }).tap();
+    // Verifying current PIN + saving new PIN runs PBKDF2 twice on Android
+    await expect(this.screen.getByText('Vault Lock Enabled', { exact: true })).toBeVisible({
+      timeout: 25_000,
+    });
+    const okBtn = this.screen.getByText('OK', { exact: true }).last();
+    await okBtn.tap();
+    if (
+      await this.screen
+        .getByText('Vault Lock Enabled', { exact: true })
+        .isVisible({ timeout: 1_000 })
+    ) {
+      await this.screen.getByText('OK', { exact: true }).last().tap();
+    }
+    await expect(this.screen.getByText('Vault Lock Enabled', { exact: true })).toBeHidden({
+      timeout: 5_000,
+    });
   }
 
   async unlockVaultWithPin(pin: string): Promise<void> {

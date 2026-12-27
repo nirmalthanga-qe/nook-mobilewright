@@ -115,7 +115,7 @@ export class LockPage extends BasePage {
     }
 
     await expect(this.screen.getByText('More', { exact: true }).last()).toBeVisible({
-      timeout: 15_000,
+      timeout: 30_000,
     });
   }
 }

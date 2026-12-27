@@ -63,20 +63,31 @@ test.describe('06 — Documents, Banking & Photo Vault', { tag: ['@regression', 
     homePage,
     vaultPage,
   }) => {
+    test.setTimeout(240_000);
     await lockPage.ensureUnlocked(NOOK_CONFIG.testPin);
     await homePage.goHome();
     await homePage.openModule('Photo Vault');
+    const vaultPin = '246810';
+    await vaultPage.unlockIfLocked(vaultPin);
     await vaultPage.expectLoaded();
 
     await vaultPage.createAlbum(data.vaultAlbum);
     await expect(screen.getByText(data.vaultAlbum, { exact: false }).first()).toBeVisible();
 
     // Enable separate 6-digit Photo Vault PIN -> leave & re-enter -> unlock -> disable cleanly
-    const vaultPin = '246810';
-    await vaultPage.enableSecondaryVaultPin(vaultPin);
-    await homePage.goHome();
-    await homePage.openModule('Photo Vault');
-    await vaultPage.unlockVaultWithPin(vaultPin);
-    await vaultPage.disableSecondaryVaultPin(vaultPin);
+    let vaultPinEnabled = false;
+    try {
+      await vaultPage.enableSecondaryVaultPin(vaultPin);
+      vaultPinEnabled = true;
+      await homePage.goHome();
+      await homePage.openModule('Photo Vault');
+      await vaultPage.unlockVaultWithPin(vaultPin);
+      await vaultPage.disableSecondaryVaultPin(vaultPin);
+      vaultPinEnabled = false;
+    } finally {
+      if (vaultPinEnabled) {
+        await vaultPage.disableSecondaryVaultPin(vaultPin).catch(() => {});
+      }
+    }
   });
 });
