@@ -39,7 +39,7 @@
     "@mobilewright/cli": "^1.1.0",
     "@mobilewright/driver-mobilenext": "^1.1.0",
     "@mobilewright/test": "^1.1.0",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^25.6.0",
     "eslint": "^10.17.0",
     "mobilewright": "^1.1.0",
